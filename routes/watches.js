@@ -73,12 +73,20 @@ function normalizeWatchDoc(doc) {
       ? rawPrice
       : Number(String(rawPrice).replace(/,/g, '')) || 0;
 
+  const comments = Array.isArray(obj.comments)
+    ? [...obj.comments].sort(
+        (a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
+      )
+    : [];
+
   return {
     ...obj,
     brand: obj.brand || obj.name || '',
     model: obj.model || '',
     price: numericPrice,
     image: obj.image || obj.img || '',
+    rating: Number(obj.rating) || 0,
+    comments,
   };
 }
 
@@ -123,9 +131,74 @@ router.post('/', upload.single('imageFile'), async (req, res) => {
       image: resolvedImage,
     });
 
-    res.status(201).json(watch);
+    res.status(201).json(normalizeWatchDoc(watch));
   } catch (error) {
     res.status(500).json({ message: 'Failed to create watch', error: error.message });
+  }
+});
+
+// POST /api/watches/:id/rating - save 1-5 star rating for a watch
+router.post('/:id/rating', async (req, res) => {
+  try {
+    const rating = Number(req.body?.rating);
+    if (!Number.isFinite(rating) || rating < 1 || rating > 5) {
+      return res.status(400).json({ message: 'Rating must be between 1 and 5' });
+    }
+
+    const updated = await Watch.findByIdAndUpdate(
+      req.params.id,
+      { rating: Math.round(rating) },
+      { new: true, runValidators: true }
+    );
+
+    if (!updated) {
+      return res.status(404).json({ message: 'Watch not found' });
+    }
+
+    res.json(normalizeWatchDoc(updated));
+  } catch (error) {
+    res.status(500).json({ message: 'Failed to save rating', error: error.message });
+  }
+});
+
+// POST /api/watches/:id/comments - save a user comment on a watch
+router.post('/:id/comments', async (req, res) => {
+  try {
+    const rawText = req.body?.text;
+    const text = typeof rawText === 'string' ? rawText.trim() : '';
+    if (!text) {
+      return res.status(400).json({ message: 'Comment text is required' });
+    }
+
+    const rawAuthor = req.body?.author;
+    const author =
+      typeof rawAuthor === 'string' && rawAuthor.trim().length > 0
+        ? rawAuthor.trim()
+        : 'Guest';
+
+    const rawRating = Number(req.body?.rating);
+    const hasValidRating = Number.isFinite(rawRating) && rawRating >= 1 && rawRating <= 5;
+    const ratingValue = hasValidRating ? Math.round(rawRating) : 5;
+
+    const watch = await Watch.findById(req.params.id);
+    if (!watch) {
+      return res.status(404).json({ message: 'Watch not found' });
+    }
+
+    watch.comments.push({
+      author,
+      text,
+      rating: ratingValue,
+    });
+
+    if (hasValidRating) {
+      watch.rating = ratingValue;
+    }
+
+    await watch.save();
+    res.status(201).json(normalizeWatchDoc(watch));
+  } catch (error) {
+    res.status(500).json({ message: 'Failed to save comment', error: error.message });
   }
 });
 

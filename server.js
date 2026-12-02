@@ -4,6 +4,7 @@ const cors = require('cors');
 const mongoose = require('mongoose');
 const path = require('path');
 const { router: watchRoutes } = require('./routes/watches');
+const { router: orderRoutes } = require('./routes/orders');
 
 const app = express();
 const PORT = process.env.PORT || 8080;
@@ -23,6 +24,7 @@ app.get('/api/health', (_req, res) => {
 });
 
 app.use('/api/watches', watchRoutes);
+app.use('/api/orders', orderRoutes);
 
 app.use((_req, res) => {
   res.status(404).json({ message: 'Route not found' });

@@ -1,5 +1,29 @@
 const mongoose = require('mongoose');
 
+const commentSchema = new mongoose.Schema(
+  {
+    author: {
+      type: String,
+      trim: true,
+      default: 'Guest',
+    },
+    text: {
+      type: String,
+      required: [true, 'Comment text is required'],
+      trim: true,
+    },
+    rating: {
+      type: Number,
+      min: 1,
+      max: 5,
+      default: 5,
+    },
+  },
+  {
+    timestamps: true,
+  }
+);
+
 const watchSchema = new mongoose.Schema(
   {
     brand: {
@@ -21,6 +45,16 @@ const watchSchema = new mongoose.Schema(
       type: String,
       required: [true, 'Image is required'],
       trim: true,
+    },
+    rating: {
+      type: Number,
+      min: 0,
+      max: 5,
+      default: 0,
+    },
+    comments: {
+      type: [commentSchema],
+      default: [],
     },
   },
   {
